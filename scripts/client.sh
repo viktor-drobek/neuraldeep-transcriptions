@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+BASE=${NEURALDEEP_BASE_URL:-https://api.neuraldeep.ru/v1}
+KEY=${NEURALDEEP_TRANSCRIPTIONS_API_KEY:-${NEURALDEEP_API_KEY:-}}
+TIMEOUT=${HTTP_TIMEOUT:-300}
+STATE=job-state.json
+OUTPUT=result.json
+MODEL=gigaam-v3
+FILE=
+MINUTES=0
+WALLET_LIMIT=
+COMMAND=help
+err(){ printf '%s\n' "{\"status\":\"blocked\",\"errors\":[\"$1\"]}"; exit 1; }
+usage(){ echo 'Usage: client.sh check|run transcribe --file FILE --minutes N --model MODEL [--wallet-limit RUB] --state STATE --output OUTPUT'; }
+need_tools(){ command -v curl >/dev/null 2>&1 || err 'curl is required'; command -v jq >/dev/null 2>&1 || err 'jq is required'; }
+need_key(){ [ -n "$KEY" ] || err 'missing credential'; }
+write_state(){ tmp="$1.tmp.$$"; umask 077; printf '%s\n' "$2" >"$tmp" && mv -f "$tmp" "$1"; }
+check(){ need_key; printf '%s\n' '{"status":"blocked","errors":["subscription transcription quota endpoint is unverified; wallet approval is required for a billed run"]}'; exit 1; }
+run_job(){
+  need_key; [ -n "$FILE" ] && [ -f "$FILE" ] || err 'regular --file is required'; [ "$MINUTES" -gt 0 ] 2>/dev/null || err '--minutes must be positive';
+  [ -n "$WALLET_LIMIT" ] || err 'wallet approval is required'; [ "${NEURALDEEP_CONFIRM_BILLED:-0}" = 1 ] || err 'set NEURALDEEP_CONFIRM_BILLED=1 after reviewing the quote';
+  [ ! -e "$STATE" ] || err 'state exists; reconcile before retrying';
+  write_state "$STATE" '{"status":"reconciliation_required","provider_job_id":null}'
+  response=$(mktemp); trap 'rm -f "$response"' EXIT
+  if ! curl --fail-with-body --silent --show-error --connect-timeout 30 --max-time "$TIMEOUT" -H "Authorization: Bearer $KEY" -F "file=@$FILE" -F "model=$MODEL" "$BASE/audio/transcriptions" -o "$response"; then
+    write_state "$STATE" '{"status":"reconciliation_required","provider_job_id":null}'
+    err 'request outcome is unknown; inspect provider before retrying'
+  fi
+  jq -e 'type=="object" and ((.text|type)=="string" or (.segments|type)=="array")' "$response" >/dev/null || err 'invalid transcription result schema'
+  cp "$response" "$OUTPUT"
+  write_state "$STATE" '{"status":"completed","provider_job_id":null}'
+  cat "$OUTPUT"
+}
+need_tools
+while [ $# -gt 0 ]; do case $1 in check|run) COMMAND=$1; shift;; transcribe) shift;; --file) FILE=$2; shift 2;; --minutes) MINUTES=$2; shift 2;; --model) case $2 in gigaam-v3|whisper-1|whisper-podlodka-turbo) MODEL=$2;; *) err 'unsupported model';; esac; shift 2;; --wallet-limit) WALLET_LIMIT=$2; shift 2;; --state) STATE=$2; shift 2;; --output) OUTPUT=$2; shift 2;; --timeout) TIMEOUT=$2; shift 2;; -h|--help) usage; exit 0;; *) err "unknown option: $1";; esac; done
+case $COMMAND in help) usage;; check) check;; run) run_job;; esac
