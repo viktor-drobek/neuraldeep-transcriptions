@@ -10,7 +10,7 @@ description: >
   NeuralDeep /v1/audio/transcriptions.
   A `blocked` result is the final answer: report it and stop, never bypass it.
 metadata:
-  version: 2.1.0
+  version: 2.2.0
   neuraldeep:
     emoji: "🗣️"
     base_url: "https://api.neuraldeep.ru/v1"
@@ -72,7 +72,7 @@ public price list, with `billing: minute` and `premium: false` (checked
 
 ## What the helper does
 
-`scripts/client.py` supports two transcription commands:
+`scripts/client.sh` supports two transcription commands:
 
 - `check transcribe --minutes N [--model MODEL]`: read-only preflight for `N`
   minutes of audio. A subscription key ends `blocked`, because no live
@@ -92,8 +92,8 @@ POST or a timeout ends `reconciliation_required`: the minutes may be charged.
 
 ## Requirements
 
-Python 3.10+ is sufficient; the helper uses only the standard library.
-Run commands from this skill's directory. No `curl`, `jq`, `httpx`, or `openai` is required.
+The runtime requires POSIX shell, curl and jq.
+Run commands from this skill's directory. No Python or OpenAI SDK is required.
 
 The helper reads the key from `NEURALDEEP_TRANSCRIPTIONS_API_KEY`, this skill's own variable, then
 from the shared `NEURALDEEP_API_KEY`. Each is taken from the environment first,
@@ -123,13 +123,13 @@ https://api.neuraldeep.ru/v1
 
 ```bash
 # Read-only checks for 3 minutes of audio. Spends nothing.
-python3 scripts/client.py check transcribe --minutes 3
-python3 scripts/client.py check transcribe --model whisper-1 --minutes 3
-python3 scripts/client.py check transcribe --model whisper-podlodka-turbo --minutes 3
+scripts/client.sh check transcribe --minutes 3
+scripts/client.sh check transcribe --model whisper-1 --minutes 3
+scripts/client.sh check transcribe --model whisper-podlodka-turbo --minutes 3
 ```
 
-The check reads `GET /v1/limits` and the public price list (the chosen model's
-row). A subscription key (it needs an ok key, the Starter tier and subscription
+The shell client reads `GET /v1/limits` and the public price list (the chosen model's
+row) with curl. Preflight never sends the transcription POST. A subscription key (it needs an ok key, the Starter tier and subscription
 billing) is still `blocked` with the unverified-quota reason, naming the model.
 A wallet key gets the estimate, the wallet balance and the command to run after
 the user agrees. Neither GET spends anything. `--model` is refused by the helpers
@@ -139,7 +139,7 @@ of the other neuraldeep-* services.
 
 ```bash
 # talk.wav is 2 min 30 s long, so it is 3 minutes; the user approved 0.75 RUB.
-python3 scripts/client.py run transcribe --file talk.wav --minutes 3 --wallet-limit 0.75 --state transcribe-state.json --output transcript.json
+scripts/client.sh run transcribe --file talk.wav --minutes 3 --wallet-limit 0.75 --state transcribe-state.json --output transcript.json
 ```
 
 `POST /v1/audio/transcriptions` takes `multipart/form-data` in the OpenAI Whisper
@@ -210,7 +210,7 @@ The estimate uses the public price list and the same units as the quota; the
 provider may round or count differently, so it is an estimate, not an invoice.
 
 ```bash
-python3 scripts/client.py check transcribe --minutes 3
+scripts/client.sh check transcribe --minutes 3
 ```
 
 ## Error handling

@@ -20,7 +20,7 @@ Run the full offline matrix before reporting completion:
 env -u NEURALDEEP_API_KEY -u NEURALDEEP_TRANSCRIPTIONS_API_KEY CODDY_HOME=/nonexistent python3 -B -m unittest discover -s tests
 env -u NEURALDEEP_API_KEY -u NEURALDEEP_TRANSCRIPTIONS_API_KEY CODDY_HOME=/nonexistent LC_ALL=C PYTHONUTF8=0 python3 -B -m unittest discover -s tests
 env -u NEURALDEEP_API_KEY -u NEURALDEEP_TRANSCRIPTIONS_API_KEY CODDY_HOME=/nonexistent python3 -X warn_default_encoding -B -m unittest discover -s tests
-python3 -B scripts/client.py --help
+scripts/client.sh --help
 ```
 
 Never run `run` or `resume` against the live API while developing or testing. Keep keys, state
