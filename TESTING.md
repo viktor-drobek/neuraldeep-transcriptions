@@ -44,7 +44,7 @@ in four helper tests, and the documentation tests failed because `SKILL.md`,
 - `GET /v1/limits`: only `chat` and `vector` buckets; nothing for audio.
 - `GET /v1/audio/quota` and `GET /v1/audio/transcriptions/quota`: HTTP 404.
   `GET /v1/audio/diarize/quota` exists, but it belongs to diarization.
-- `python3 -B scripts/client.py check transcribe` exited 1 with
+- `scripts/client.sh check transcribe` exited 1 with
   `whisper-1 remaining-quota endpoint unverified; transcription disabled`,
   so the Starter, subscription, key-status and non-premium checks passed live.
 
@@ -183,7 +183,7 @@ reads (`coddy skills list` showed `1.0.0` for a copy under a scratch
 - `python3 -X warn_default_encoding -B -m unittest discover -s tests`:
   **79 tests passed** (1 skipped outside a tag build), 0 EncodingWarnings.
 - The same suite under `LC_ALL=C PYTHONUTF8=0`: passed.
-- `python3 -B scripts/client.py --help`: passed, with no network call.
+- `scripts/client.sh --help`: passed, with no network call.
 - Fenced Python examples parsed with `ast.parse`; Bash examples passed `bash -n`.
 
 ## Diarization service
@@ -464,7 +464,7 @@ The full source suite passed on Python 3.14.4 in normal, C-locale and encoding-w
 python3 -B -m unittest discover -s tests
 LC_ALL=C PYTHONUTF8=0 python3 -B -m unittest discover -s tests
 python3 -X warn_default_encoding -B -m unittest discover -s tests
-python3 -B scripts/client.py --help
+scripts/client.sh --help
 git diff --check
 ```
 
@@ -473,3 +473,7 @@ The README CLI examples passed argument parsing without operation execution. Fen
 Tests check the CLAUDE.md symlink, Cursor and Claude rule parity and scopes, Codex session and edit payloads, deduplication, fork resets and fail-open behavior. These are offline adapter checks, not confirmation of native host UI context loading. Interactive Codex `/hooks` approval was not performed. A collection-level native CLI probe was attempted but did not complete.
 
 Guarded helper hashes are unchanged. No live skill API call, paid skill submission, global provider or MCP change, release or PR merge was performed for this documentation verification.
+
+## Shell preflight fix
+
+Added an offline regression test proving that `check transcribe --minutes N` makes only mocked GET requests to limits and public prices, returns a wallet estimate, and never calls the transcription POST.

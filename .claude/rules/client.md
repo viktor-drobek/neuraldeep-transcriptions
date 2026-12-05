@@ -8,7 +8,7 @@ paths:
 
 # Shared helper
 
-`scripts/client.py` is the only code. It is shared by every neuraldeep-* repository and must stay
+`scripts/client.sh` is the only code. It is shared by every neuraldeep-* repository and must stay
 identical across them except for the `SERVICE = "..."` line. Port a change to each sibling through
 its own PR and compare the helpers with the `diff` command in `AGENTS.md`.
 

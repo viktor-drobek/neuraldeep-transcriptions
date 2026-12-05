@@ -26,7 +26,7 @@ The catalog installer needs Node.js and `npx`. The helper itself has no package-
 
 The helper checks `NEURALDEEP_TRANSCRIPTIONS_API_KEY` before the shared `NEURALDEEP_API_KEY`. For each variable it checks the environment and then `${CODDY_HOME:-~/.coddy}/.env`. Comma-separated keys are checked in order. Only variable names and key indices enter state, never key values. The private environment-file assignment prefix is `NEURALDEEP_TRANSCRIPTIONS_API_KEY=`. Supply its value privately, never in this checkout or chat.
 
-Never print credentials, paste them into chat or commit environment files. Only `scripts/client.py` resolves credentials.
+Never print credentials, paste them into chat or commit environment files. Only `scripts/client.sh` resolves credentials.
 
 ## Usage
 
@@ -46,7 +46,7 @@ Run the CLI from this source clone. The `--help` command is offline. A `check` c
 
 ```bash
 WORK=/path/to/private/work
-python3 -B scripts/client.py check transcribe --file "$WORK/meeting.mp3" --minutes 3 --model gigaam-v3
+scripts/client.sh check transcribe --file "$WORK/meeting.mp3" --minutes 3 --model gigaam-v3
 ```
 
 For supported submissions, the common form is `run OPERATION` with the documented input, `--state` and `--output`. Supply `--wallet-limit "$APPROVED_RUB"` only where supported and only after the user approves the quoted amount. Do not infer approval from an example or use a limit to override a block.
@@ -81,7 +81,7 @@ Tests mock HTTP and do not call billed endpoints. Set `TMPDIR` to an existing pr
 env -i PATH="$PATH" TMPDIR="$TMPDIR" CODDY_HOME=/nonexistent python3 -B -m unittest discover -s tests
 env -i PATH="$PATH" TMPDIR="$TMPDIR" CODDY_HOME=/nonexistent LC_ALL=C PYTHONUTF8=0 python3 -B -m unittest discover -s tests
 env -i PATH="$PATH" TMPDIR="$TMPDIR" CODDY_HOME=/nonexistent python3 -X warn_default_encoding -B -m unittest discover -s tests
-python3 -B scripts/client.py --help
+scripts/client.sh --help
 git diff --check
 ```
 

@@ -3,6 +3,8 @@ set -eu
 BASE=${NEURALDEEP_BASE_URL:-https://api.neuraldeep.ru/v1}
 KEY=${NEURALDEEP_TRANSCRIPTIONS_API_KEY:-${NEURALDEEP_API_KEY:-}}
 TIMEOUT=${HTTP_TIMEOUT:-300}
+HUB=${NEURALDEEP_HUB_URL:-https://api.neuraldeep.ru/v1}
+PRICES=https://neuraldeep.ru/api/public/wallet-prices
 STATE=job-state.json
 OUTPUT=result.json
 MODEL=gigaam-v3
@@ -14,8 +16,31 @@ err(){ printf '%s\n' "{\"status\":\"blocked\",\"errors\":[\"$1\"]}"; exit 1; }
 usage(){ echo 'Usage: client.sh check|run transcribe --file FILE --minutes N --model MODEL [--wallet-limit RUB] --state STATE --output OUTPUT'; }
 need_tools(){ command -v curl >/dev/null 2>&1 || err 'curl is required'; command -v jq >/dev/null 2>&1 || err 'jq is required'; }
 need_key(){ [ -n "$KEY" ] || err 'missing credential'; }
+get_json(){ curl --fail-with-body --silent --show-error --connect-timeout 30 --max-time "$TIMEOUT" -H "Authorization: Bearer $KEY" "$1"; }
 write_state(){ tmp="$1.tmp.$$"; umask 077; printf '%s\n' "$2" >"$tmp" && mv -f "$tmp" "$1"; }
-check(){ need_key; printf '%s\n' '{"status":"blocked","errors":["subscription transcription quota endpoint is unverified; wallet approval is required for a billed run"]}'; exit 1; }
+check(){
+  need_key; [ "$MINUTES" -gt 0 ] 2>/dev/null || err '--minutes must be positive'
+  limits=$(get_json "$HUB/limits") || err 'limits preflight failed; no billed request was sent'
+  prices=$(get_json "$PRICES") || err 'price preflight failed; no billed request was sent'
+  mode=$(printf '%s' "$limits" | jq -r '.key.billing_mode // empty')
+  case "$mode" in
+    subscription)
+      printf '%s\n' '{"status":"blocked","billing":"subscription","errors":["subscription transcription quota endpoint is unverified; no billed request was sent"]}'
+      exit 1;;
+    wallet) :;;
+    *) err 'unrecognized billing mode; no billed request was sent';;
+  esac
+  rate=$(printf '%s' "$prices" | jq -r --arg model "$MODEL" '[.prices[]|select(.model==$model and .billing=="minute" and .premium==false)|.rub_per_min][0] // empty')
+  balance=$(printf '%s' "$limits" | jq -r '.wallet.balance_rub // empty')
+  jq -n --argjson minutes "$MINUTES" --argjson rate "$rate" --argjson balance "$balance" --arg model "$MODEL" '
+    ($minutes * $rate * 100 | ceil / 100) as $estimate |
+    if $estimate > $balance then
+      {status:"blocked",billing:"wallet",model:$model,minutes:$minutes,rate_rub_per_min:$rate,balance_rub:$balance,estimate_rub:$estimate,errors:["wallet balance is below estimated cost"]}
+    else
+      {status:"wallet_approval_required",billing:"wallet",model:$model,minutes:$minutes,rate_rub_per_min:$rate,balance_rub:$balance,estimate_rub:$estimate}
+    end'
+  exit 0
+}
 run_job(){
   need_key; [ -n "$FILE" ] && [ -f "$FILE" ] || err 'regular --file is required'; [ "$MINUTES" -gt 0 ] 2>/dev/null || err '--minutes must be positive';
   [ -n "$WALLET_LIMIT" ] || err 'wallet approval is required'; [ "${NEURALDEEP_CONFIRM_BILLED:-0}" = 1 ] || err 'set NEURALDEEP_CONFIRM_BILLED=1 after reviewing the quote';
