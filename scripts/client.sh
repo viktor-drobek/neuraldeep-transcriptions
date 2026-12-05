@@ -30,8 +30,10 @@ check(){
     wallet) :;;
     *) err 'unrecognized billing mode; no billed request was sent';;
   esac
-  rate=$(printf '%s' "$prices" | jq -r --arg model "$MODEL" '[.prices[]|select(.model==$model and .billing=="minute" and .premium==false)|.rub_per_min][0] // empty')
-  balance=$(printf '%s' "$limits" | jq -r '.wallet.balance_rub // empty')
+  rate=$(printf '%s' "$prices" | jq -r --arg model "$MODEL" '[.prices[]|select(.model==$model and .billing=="minute" and .premium==false)|.rub_per_min][0] // empty') || err 'invalid price response; no billed request was sent'
+  balance=$(printf '%s' "$limits" | jq -r '.wallet.balance_rub // empty') || err 'invalid limits response; no billed request was sent'
+  case "$rate" in ''|*[!0-9.]*|.*|*.*.*) err 'missing or invalid model price; no billed request was sent';; esac
+  case "$balance" in ''|*[!0-9.]*|.*|*.*.*) err 'missing or invalid wallet balance; no billed request was sent';; esac
   jq -n --argjson minutes "$MINUTES" --argjson rate "$rate" --argjson balance "$balance" --arg model "$MODEL" '
     ($minutes * $rate * 100 | ceil / 100) as $estimate |
     if $estimate > $balance then
